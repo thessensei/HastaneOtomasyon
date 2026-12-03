@@ -1,0 +1,14 @@
+## Visual Studio / MSBuild
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+## SQLite veritabanı (kullanıcı verisi — repoya dahil edilmez, çalışma anında oluşur)
+Hastane.db
+Hastane.db-shm
+Hastane.db-wal
+
+## NuGet paketleri (Derleme anında otomatik geri yüklenir)
+packages/
