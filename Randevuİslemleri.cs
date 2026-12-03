@@ -1,165 +1,216 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System;
 using System.Windows.Forms;
-using static System.Net.WebRequestMethods;
 
 namespace HastaneOtomasyon
 {
-    public partial class Randevuİslemleri: Form
+    public partial class Randevuİslemleri : Form
     {
         public Randevuİslemleri()
         {
             InitializeComponent();
+            this.Load += Randevuİslemleri_Load;
+        }
+
+        private void Randevuİslemleri_Load(object sender, EventArgs e)
+        {
+            // Hastalık türlerini combobox'a yalnızca ilk açılışta doldur.
+            if (comboBox1.Items.Count == 0)
+            {
+                comboBox1.Items.AddRange(new string[]
+                {
+                    "Kardiyoloji", "Dahiliye", "Ortopedi", "Nöroloji",
+                    "Çocuk Sağlığı", "Genel Cerrahi", "Göz Hastalıkları", "Diş"
+                });
+            }
+
+            // Veritabanındaki mevcut kayıtları listeleyerek aç (kalıcılık).
+            ListeyiYenile();
+        }
+
+        /// <summary>Veritabanındaki tüm randevuları listView'e yansıtır.</summary>
+        private void ListeyiYenile()
+        {
+            listView1.Items.Clear();
+            var randevular = AnaForm.hastane.TumRandevulariGetir();
+            foreach (var r in randevular)
+            {
+                var satir = new ListViewItem(new string[]
+                {
+                    r.Isim,
+                    r.Soyisim,
+                    r.Hastalık,
+                    r.TelNo.ToString(),
+                    r.TcNo.ToString()
+                });
+                // Arama/güncelleme/silme işlemlerinde güvenilir anahtar olarak TC'yi sakla.
+                satir.Tag = r.TcNo;
+                listView1.Items.Add(satir);
+            }
+            this.Text = $"Randevu İşlemleri — {randevular.Count} kayıt";
         }
 
         private void button1_Click(object sender, EventArgs e)
         {
+            if (!VeriKontrolEt())
+                return;
 
-            
-            if (VeriKontrolEt()==true)
+            long tcno = long.Parse(textBox4.Text.Trim());
+
+            // Aynı TC ile birden fazla randevu olmasın (veritabanında UNIQUE kısıtı da var).
+            if (AnaForm.hastane.RandevuAra(tcno) != null)
             {
-                bool nullMu = AnaForm.hastane.RandevuAra(int.Parse(textBox4.Text))==null;
-                if (nullMu)
+                MessageBox.Show("Bu TC kimlik numarası ile zaten bir randevu oluşturulmuştur.");
+                return;
+            }
+
+            try
+            {
+                var randevu = new Randevu(
+                    textBox1.Text.Trim(),
+                    textBox2.Text.Trim(),
+                    comboBox1.Text,
+                    tcno,
+                    long.Parse(textBox5.Text.Trim())
+                );
+
+                if (AnaForm.hastane.RandevuEkle(randevu))
                 {
-                    Randevu randevu = new Randevu
-                    {
-                        Isim = textBox1.Text,
-                        Soyisim = textBox2.Text,
-                        Hastalık = comboBox1.Text,
-                        Tcno = Convert.ToInt32(textBox4.Text),
-                        Telno = int.Parse(textBox5.Text)
-                    };
-                    AnaForm.hastane.RandevuEkle(randevu);
-                    MessageBox.Show("Randevu OLuşturulmuştur");
-                    string[] array = new string[]
-                    {
-                    randevu.Isim,
-                    randevu.Soyisim,
-                    randevu.Hastalık,
-                    randevu.Telno.ToString(),
-                    randevu.Tcno.ToString()
-                    };
-                    listView1.Items.Add(new ListViewItem(array));
+                    MessageBox.Show("Randevu oluşturulmuştur.");
+                    ListeyiYenile();
+                    AlanlariTemizle();
                 }
                 else
                 {
-                    MessageBox.Show("O Tc ile Dahan Önceden Randevu OLuşturulmuştur.");
+                    MessageBox.Show("Randevu eklenirken bir hata oluştu.");
                 }
-                
             }
-        }
-        public bool VeriKontrolEt()
-        {
-            if (string.IsNullOrEmpty(textBox1.Text))
+            catch (Exception ex)
             {
-                MessageBox.Show("Lütfen İsminizi Giriniz.");
-                return false;
+                MessageBox.Show(ex.Message);
             }
-            else if (string.IsNullOrEmpty(textBox2.Text))
-            {
-
-                MessageBox.Show("Lütfen Soy İsminizi Giriniz.");
-                return false;
-            }
-            else if (string.IsNullOrEmpty(comboBox1.Text))
-            {
-                MessageBox.Show("Lütfen Hastalık Türü Giriniz.");
-                return false;
-            }
-            else if (string.IsNullOrEmpty(textBox4.Text))
-            {
-                MessageBox.Show("Lütfen TC No Giriniz.");
-                return false;
-            }
-            else if (string.IsNullOrEmpty(textBox5.Text))
-            {
-                MessageBox.Show("Lütfen Telefon No Giriniz.");
-                return false;
-            }
-            else
-            {
-                return true;
-            }
-            
-        }
-
-        private void Randevuİslemleri_FormClosed(object sender, FormClosedEventArgs e)
-        {
-            AnaForm anaForm = new AnaForm();
-            anaForm.Show();
-            this.Hide();
         }
 
         private void button2_Click(object sender, EventArgs e)
         {
-            if (listView1.SelectedItems.Count > 0)
+            if (listView1.SelectedItems.Count == 0)
             {
-                string text = listView1.SelectedItems[3].Text;
-                Randevu randevu = AnaForm.hastane.RandevuAra(int.Parse(text));
-                if (randevu != null)
-                {
-                    AnaForm.hastane.RandevuSil(randevu);
-                    if (AnaForm.hastane.RandevuSil(randevu) == true)
-                    {
-                        MessageBox.Show("Film başarıyla silindi.");
-                        this.listView1.Items.Remove(this.listView1.SelectedItems[0]);
+                MessageBox.Show("Lütfen silmek istediğiniz kaydı seçiniz.");
+                return;
+            }
 
-                    }
-                    else
-                        MessageBox.Show("Hatayla Karşılaşıldı");
+            long tcno = (long)listView1.SelectedItems[0].Tag;
+            var randevu = AnaForm.hastane.RandevuAra(tcno);
+            if (randevu == null)
+            {
+                MessageBox.Show("Kayıt bulunamadı.");
+                return;
+            }
+
+            var sonuc = MessageBox.Show(
+                $"{randevu.Isim} {randevu.Soyisim} ({tcno}) randevusu silinsin mi?",
+                "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+            if (sonuc == DialogResult.Yes)
+            {
+                if (AnaForm.hastane.RandevuSil(tcno))
+                {
+                    MessageBox.Show("Randevu başarıyla silindi.");
+                    ListeyiYenile();
+                }
+                else
+                {
+                    MessageBox.Show("Silme işlemi sırasında hata oluştu.");
                 }
             }
-            
         }
 
         private void button3_Click(object sender, EventArgs e)
         {
-            if (listView1.SelectedItems.Count > 0)
+            if (listView1.SelectedItems.Count == 0)
             {
-                string text = this.listView1.SelectedItems[0].Text;
-                Randevu randevu = AnaForm.hastane.RandevuAra(int.Parse(text));
-                if (randevu != null)
+                MessageBox.Show("Lütfen güncellemek istediğiniz kaydı seçiniz.");
+                return;
+            }
+
+            if (!VeriKontrolEt())
+                return;
+
+            long eskiTcNo = (long)listView1.SelectedItems[0].Tag;
+
+            try
+            {
+                var yeni = new Randevu(
+                    textBox1.Text.Trim(),
+                    textBox2.Text.Trim(),
+                    comboBox1.Text,
+                    long.Parse(textBox4.Text.Trim()),
+                    long.Parse(textBox5.Text.Trim())
+                );
+
+                if (AnaForm.hastane.RandevuGuncelle(yeni, eskiTcNo))
                 {
-                    if (VeriKontrolEt())
-                    {
-                        randevu.Isim = textBox1.Text;
-                        randevu.Soyisim = textBox2.Text;
-                        randevu.Hastalık = comboBox1.Text;
-                        randevu.Tcno = int.Parse(textBox4.Text);
-                        randevu.Telno = int.Parse(textBox5.Text);
-                        bool GuncellendiMi = AnaForm.hastane.RandevuGuncelle(randevu);
-                        if (GuncellendiMi)
-                        {
-                            MessageBox.Show("Başarıyla Güncellendi");
-                            listView1.Items.Clear();
-                            foreach (Randevu randevu1 in AnaForm.hastane.randevular)
-                            {
-                                string[] array = new string[]
-                                {
-                                    randevu1.Isim,
-                                    randevu1.Soyisim,
-                                    randevu1.Hastalık,
-                                    randevu1.Tcno.ToString(),
-                                    randevu1.Telno.ToString()
-                                };
-                                listView1.Items.Add(new ListViewItem(array));
-                            }
-                           
-                        }
-                    }
-                    else
-                    {
-                        MessageBox.Show("Lütfen Güncellek istediğiniz şeyleri girin.");
-                    }
+                    MessageBox.Show("Randevu başarıyla güncellendi.");
+                    ListeyiYenile();
+                }
+                else
+                {
+                    MessageBox.Show("Güncelleme sırasında hata oluştu.");
                 }
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message);
+            }
+        }
+
+        private void Randevuİslemleri_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            var anaForm = new AnaForm();
+            anaForm.Show();
+            this.Hide();
+        }
+
+        public bool VeriKontrolEt()
+        {
+            if (string.IsNullOrWhiteSpace(textBox1.Text))
+            {
+                MessageBox.Show("Lütfen isminizi giriniz.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(textBox2.Text))
+            {
+                MessageBox.Show("Lütfen soy isminizi giriniz.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(comboBox1.Text))
+            {
+                MessageBox.Show("Lütfen hastalık türü seçiniz.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(textBox4.Text) ||
+                textBox4.Text.Trim().Length != 11 ||
+                !long.TryParse(textBox4.Text.Trim(), out _))
+            {
+                MessageBox.Show("TC kimlik numarası 11 haneli rakamlardan oluşmalıdır.");
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(textBox5.Text) ||
+                (textBox5.Text.Trim().Length != 10 && textBox5.Text.Trim().Length != 11) ||
+                !long.TryParse(textBox5.Text.Trim(), out _))
+            {
+                MessageBox.Show("Telefon numarası 10 veya 11 haneli olmalıdır.");
+                return false;
+            }
+            return true;
+        }
+
+        private void AlanlariTemizle()
+        {
+            textBox1.Clear();
+            textBox2.Clear();
+            comboBox1.SelectedIndex = -1;
+            textBox4.Clear();
+            textBox5.Clear();
         }
     }
 }

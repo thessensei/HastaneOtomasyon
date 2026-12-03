@@ -1,60 +1,56 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+using System;
 
 namespace HastaneOtomasyon
 {
     internal class Randevu
     {
+        public long Id { get; set; }
+
         string isim, soyisim, hastalık;
-        int tcno,telno;
-        public Randevu(string hastaisim, string hastasoyisim, string hastahastalık, int hastatcno, int hastatelno)
+        long tcno, telno;
+
+        public Randevu(string isim, string soyisim, string hastalık, long tcno, long telno)
         {
-            isim = hastaisim;
+            Isim = isim;
             Soyisim = soyisim;
             Hastalık = hastalık;
-            Tcno = tcno;
-            Telno = telno;
-           
+            TcNo = tcno;
+            TelNo = telno;
         }
-        public Randevu()
-        {
 
-        }
+        public Randevu() { }
 
         public string Isim { get => isim; set => isim = value; }
         public string Soyisim { get => soyisim; set => soyisim = value; }
         public string Hastalık { get => hastalık; set => hastalık = value; }
-        public int Tcno { get => tcno;
+
+        public long TcNo
+        {
+            get => tcno;
             set
             {
-                if (value.ToString().Length == 5)
-                {
+                // TC Kimlik Numarası 11 hanedir ve tamamen rakamlardan oluşur.
+                if (value.ToString().Length == 11)
                     tcno = value;
-                }
                 else
-                {
-                    throw new Exception("TC No 11 haneli ve sadece rakamlardan oluşmalı!");
-                }
-            } 
+                    throw new Exception("TC Kimlik Numarası 11 haneli ve sadece rakamlardan oluşmalıdır!");
+            }
         }
-        public int Telno
+
+        public long TelNo
         {
             get => telno;
             set
             {
-                if (value.ToString().Length == 5)
-                {
+                // Telefon numarası 10 (05XX...) veya 11 (0 ile başlayan) haneli olabilir.
+                int uzunluk = value.ToString().Length;
+                if (uzunluk == 10 || uzunluk == 11)
                     telno = value;
-                }
                 else
-                {
-                    throw new Exception("Tel No 10 haneli ve sadece rakamlardan oluşmalı!");
-                }
+                    throw new Exception("Telefon Numarası 10 veya 11 haneli olmalıdır!");
             }
         }
+
+        public string KayitTarihi { get; set; }
     }
 }
